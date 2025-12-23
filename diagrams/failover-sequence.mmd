@@ -1,0 +1,53 @@
+%%{init: {'theme': 'base'}}%%
+
+sequenceDiagram
+    participant HC as Health Check Lambda
+    participant CW as CloudWatch Alarms
+    participant EB as EventBridge
+    participant SF as Step Functions
+    participant Aurora as Aurora Global DB
+    participant R53 as Route53
+    participant SNS as SNS Alerts
+    participant Ops as Operations Team
+
+    Note over HC,Ops: Normal Operation - Primary Region Healthy
+
+    loop Every 30 seconds
+        HC->>Aurora: Check database connectivity
+        HC->>CW: Report metrics (latency, errors)
+    end
+
+    Note over HC,Ops: Failure Detection Phase
+
+    HC->>Aurora: Health check fails
+    HC->>CW: Report UNHEALTHY status
+    CW->>CW: Alarm threshold breached (3 consecutive failures)
+    CW->>EB: Publish alarm state change event
+    EB->>SF: Trigger failover state machine
+
+    Note over HC,Ops: Failover Orchestration Phase
+
+    SF->>SNS: Notify: "Failover initiated"
+    SNS->>Ops: Email/SMS alert
+
+    SF->>Aurora: Verify primary is truly unhealthy
+    Aurora-->>SF: Confirm failure
+
+    SF->>SF: Wait for replication catch-up
+    Note right of SF: Ensures <50ms lag cleared
+
+    SF->>Aurora: Promote secondary to primary
+    Aurora-->>SF: Promotion complete (~60 seconds)
+
+    SF->>R53: Update health check status
+    R53->>R53: Route traffic to new primary
+
+    SF->>SNS: Notify: "Failover complete"
+    SNS->>Ops: Success notification
+
+    Note over HC,Ops: Post-Failover - Secondary Region Now Primary
+
+    loop Continuous monitoring
+        HC->>Aurora: Monitor new primary
+        HC->>CW: Report healthy metrics
+    end

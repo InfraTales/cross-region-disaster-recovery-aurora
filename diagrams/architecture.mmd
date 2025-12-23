@@ -1,0 +1,92 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#232F3E', 'primaryTextColor': '#fff', 'lineColor': '#FF9900'}}}%%
+
+graph TB
+    subgraph Internet["Internet"]
+        Users[("Users")]
+    end
+
+    subgraph DNS["Global DNS Layer"]
+        R53["Route53<br/>Latency-based Routing"]
+        R53HC["Route53<br/>Health Checks"]
+    end
+
+    subgraph Primary["Primary Region (us-east-2)"]
+        subgraph PrimaryCompute["Compute Layer"]
+            APIG1["API Gateway"]
+            Lambda1["Transaction<br/>Processor Lambda"]
+            Lambda1H["Health Check<br/>Lambda"]
+        end
+
+        subgraph PrimaryData["Data Layer"]
+            Aurora1[("Aurora PostgreSQL<br/>Primary Writer")]
+            DDB1[("DynamoDB<br/>Session Store")]
+            Secrets1["Secrets Manager"]
+        end
+
+        subgraph PrimaryMonitor["Monitoring"]
+            CW1["CloudWatch<br/>Metrics & Alarms"]
+            SNS1["SNS<br/>Alerts"]
+        end
+    end
+
+    subgraph Secondary["Secondary Region (us-west-2)"]
+        subgraph SecondaryCompute["Compute Layer"]
+            APIG2["API Gateway"]
+            Lambda2["Transaction<br/>Processor Lambda"]
+            Lambda2H["Health Check<br/>Lambda"]
+        end
+
+        subgraph SecondaryData["Data Layer"]
+            Aurora2[("Aurora PostgreSQL<br/>Read Replica")]
+            DDB2[("DynamoDB<br/>Global Table")]
+            Secrets2["Secrets Manager"]
+        end
+
+        subgraph SecondaryMonitor["Monitoring"]
+            CW2["CloudWatch<br/>Metrics & Alarms"]
+            SNS2["SNS<br/>Alerts"]
+        end
+    end
+
+    subgraph Failover["Failover Orchestration"]
+        SF["Step Functions<br/>Failover State Machine"]
+        EB["EventBridge<br/>Failure Detection"]
+    end
+
+    Users --> R53
+    R53 --> APIG1
+    R53 --> APIG2
+    R53HC --> Lambda1H
+    R53HC --> Lambda2H
+
+    APIG1 --> Lambda1
+    Lambda1 --> Aurora1
+    Lambda1 --> DDB1
+    Lambda1 --> Secrets1
+
+    APIG2 --> Lambda2
+    Lambda2 --> Aurora2
+    Lambda2 --> DDB2
+    Lambda2 --> Secrets2
+
+    Aurora1 -.->|"Async Replication<br/><50ms lag"| Aurora2
+    DDB1 -.->|"Global Tables<br/>Auto-sync"| DDB2
+
+    Lambda1H --> CW1
+    Lambda2H --> CW2
+    CW1 --> EB
+    CW2 --> EB
+    EB --> SF
+    SF --> SNS1
+    SF --> SNS2
+    SF -.->|"Promote Replica"| Aurora2
+
+    classDef aws fill:#FF9900,stroke:#232F3E,color:#232F3E
+    classDef database fill:#3B48CC,stroke:#232F3E,color:#fff
+    classDef compute fill:#ED7100,stroke:#232F3E,color:#fff
+    classDef monitor fill:#759C3E,stroke:#232F3E,color:#fff
+
+    class R53,R53HC,EB,SF aws
+    class Aurora1,Aurora2,DDB1,DDB2 database
+    class APIG1,APIG2,Lambda1,Lambda2,Lambda1H,Lambda2H compute
+    class CW1,CW2,SNS1,SNS2 monitor
