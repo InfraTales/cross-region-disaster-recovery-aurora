@@ -29,8 +29,8 @@
     "build": "tsc",
     "watch": "tsc -w",
     "test": "jest",
-    "test:unit": "jest test/unit",
-    "test:integration": "jest test/integration",
+    "test:unit": "jest test/tap-stack.unit.test.ts --runInBand",
+    "test:integration": "jest test/tap-stack.int.test.ts --runInBand",
     "test:coverage": "jest --coverage",
     "cdk": "cdk",
     "synth": "cdk synth",
@@ -62,5 +62,17 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/test"
+    ],
+    "globals": {
+      "ts-jest": {
+        "isolatedModules": true
+      }
+    }
   }
 }

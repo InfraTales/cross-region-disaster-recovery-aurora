@@ -1,6 +1,8 @@
 # Cross-Region Disaster Recovery with Aurora Global Database
 
-Production-grade cross-region disaster recovery infrastructure for mission-critical financial applications. Implements active-active database replication with automated failover targeting 99.999% availability and <50ms replication lag.
+Cross-region disaster-recovery **reference architecture** for applications that need a second AWS Region ready to take over. Aurora Global Database is **single-writer**: one Region accepts writes and the secondary cluster is a read replica that must be promoted during failover — this is active-passive for writes, not active-active database replication.
+
+> **Honest status:** availability and replication-lag figures in this repo (for example 99.999% and <50ms) are **design targets, not measured results or an SLA**. No live failover test evidence is committed here, and RPO/RTO are therefore not established. Validate them with a timed failover drill in your own account before relying on them.
 
 ## Architecture Overview
 
@@ -43,12 +45,12 @@ graph TB
 
 ## Key Features
 
-- **Active-Active Architecture**: Both regions serve traffic with latency-based routing
-- **Aurora Global Database**: Sub-50ms cross-region replication for transactional data
+- **Regional APIs**: Both regions can serve read/API traffic with latency-based routing; database writes go to the Aurora primary Region until promotion
+- **Aurora Global Database**: Cross-region replication for transactional data (sub-50ms lag is a design target to verify under your workload, not a guarantee)
 - **DynamoDB Global Tables**: Multi-region session state with automatic conflict resolution
 - **Automated Failover**: Step Functions orchestration with custom health checks
 - **Chaos Testing**: Built-in chaos engineering for failover validation
-- **10,000 TPS Capacity**: Designed for high-throughput financial transactions
+- **Throughput target**: API throttling is configured at 10,000 requests/second in code; this has not been load-tested here and is not a proven TPS capacity
 
 ## Quick Start
 
@@ -70,7 +72,9 @@ npm run deploy:secondary
 npm run deploy
 ```
 
-## Cost Estimate
+## Cost Estimate (illustrative)
+
+The table below is a **modelled estimate for illustration**, not a measured bill. Prices, instance choices, request volumes and the INR conversion all move; re-price with the AWS Pricing Calculator for your Regions and workload before budgeting.
 
 | Component | Monthly Cost (USD) | Monthly Cost (INR) |
 |-----------|-------------------|-------------------|
@@ -82,20 +86,22 @@ npm run deploy
 | CloudWatch | ~$30 | ~2,500 |
 | **Total** | **~$1,025** | **~85,840** |
 
-*Estimates for production workload. Dev/test environments significantly lower.*
+*Illustrative estimates only. Dev/test environments would be significantly lower.*
 
 ## Trade-offs
 
 | Decision | Benefit | Cost |
 |----------|---------|------|
 | Aurora over DynamoDB for transactions | Strong consistency, SQL support | Higher latency, more complex failover |
-| Active-active over active-passive | Lower RTO, better latency | Data conflict potential, higher cost |
+| Regional APIs + single-writer Aurora | Reads can be served in both Regions; one clear writer | Failover requires promotion; write RTO is not zero |
 | Step Functions for failover | Auditable, pausable orchestration | Cold start latency on trigger |
 | Custom health checks | Application-layer validation | More maintenance complexity |
 
 ## Limitations
 
-- Aurora Global Database failover is not instantaneous (~1 minute)
+- Aurora Global Database failover is not instantaneous; promotion plus DNS/health-check propagation takes time, and the exact RTO/RPO here are **untested** — no timed drill evidence is committed
+- Availability/lag numbers are design targets, not an SLA or measured result
+- **Lambda handlers are placeholders:** the asset directories the stack referenced were missing from the repo; `lib/lambda/*/index.js` now contains clearly-labelled 501 stubs so synth/tests can run. They implement no transaction, health-check, chaos or replica-promotion behaviour — replace them before any deployment
 - Cross-region writes require careful conflict resolution strategy
 - Chaos testing should only run in non-production environments
 - Route53 health check propagation can take 1-2 minutes
@@ -122,9 +128,7 @@ npm run deploy
 
 ## Documentation
 
-- [Architecture Deep Dive](docs/ARCHITECTURE.md)
 - [Cost Analysis](docs/cost.md)
-- [Security Guide](docs/security.md)
 - [Operations Runbook](docs/runbook.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
@@ -147,4 +151,4 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ---
 
-*Built with AWS CDK. Part of the [InfraTales](https://github.com/InfraTales) collection.*
+Built with AWS CDK by [Rahul Ladumor](https://rahulladumor.com) · Part of the [InfraTales](https://github.com/InfraTales) collection of AWS reference architectures.
