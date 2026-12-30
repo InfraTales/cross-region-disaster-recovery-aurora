@@ -1,10 +1,12 @@
 # Cost Analysis
 
+> **Illustrative model, not a measured bill.** Figures below are modelled estimates with stated assumptions; re-price for your Regions, instance sizes and traffic before budgeting. Availability figures are design targets, not measured results or an SLA.
+
 Detailed cost breakdown for the cross-region disaster recovery infrastructure.
 
 ## Monthly Cost Estimate
 
-### Production Environment (2 regions, 10,000 TPS)
+### Modelled production-sized environment (2 regions, 10,000 TPS design target — not load-tested)
 
 | Service | Configuration | Monthly USD | Monthly INR |
 |---------|--------------|-------------|-------------|
@@ -125,17 +127,17 @@ Set up budgets for:
 |---------------------|--------------|-------------------|
 | 99.9% (8.76h downtime/year) | Single region, manual failover | ~$500 |
 | 99.95% (4.38h downtime/year) | Multi-AZ, single region | ~$700 |
-| 99.99% (52min downtime/year) | Multi-region, warm standby | ~$900 |
-| 99.999% (5min downtime/year) | Multi-region, active-active | ~$1,200 |
+| 99.99% target (52min downtime/year) | Multi-region, warm standby | ~$900 |
+| 99.999% target (5min downtime/year) | Multi-region, regional APIs + single-writer Aurora | ~$1,200 |
 
-This solution targets 99.999% with full active-active deployment.
+These rows are illustrative availability **targets** and rough cost bands, not guarantees. Note Aurora Global Database is single-writer (active-passive for writes), so the last row should be read as regional APIs with a promoted secondary on failover, not active-active writes. No failover drill evidence is committed in this repo, so achieved availability/RPO/RTO are unproven.
 
-## ROI Calculation
+## ROI Calculation (hypothetical illustration only)
 
-For a financial application:
-- Downtime cost: ~$10,000/minute (transactions, reputation)
-- Traditional DR (manual failover): 60min MTTR = $600,000 risk/incident
-- This solution: <5min MTTR = $50,000 risk/incident
+The numbers that previously appeared here assumed a downtime cost and MTTR figures that were **not measured for this solution**, so they have been removed. To build a real case, plug in your own verified inputs:
 
-**Annual savings potential**: $550,000 per incident avoided
-**Breakeven**: <1 incident every 4 years
+- Your downtime cost per minute (from your business, not this repo)
+- Your measured manual-failover MTTR from an actual drill
+- Your measured automated-failover MTTR from an actual drill of this stack
+
+Until those drills exist, treat any savings/breakeven claim as unproven.
